@@ -132,3 +132,12 @@ test('omejitev popravkov: po 3 neuspešnih poskusih preda človeku', () => {
   assert.equal(odlociOmejitev({ ...osnova, popravki: 4 }).predaj, true);
   assert.equal(odlociOmejitev({ ...osnova, popravki: 5, zeOznacen: true }).predaj, false);
 });
+
+test('omejitev popravkov: ob ugotovitvah pregleda pozove agenta, dokler so poskusi na voljo', () => {
+  const osnova = { ciNeuspel: false, ugotovitve: 1, zahtevaneSpremembe: false, zeOznacen: false };
+  assert.equal(odlociOmejitev({ ...osnova, popravki: 0 }).zahtevajPopravek, true);
+  assert.equal(odlociOmejitev({ ...osnova, popravki: 2 }).zahtevajPopravek, true);
+  assert.equal(odlociOmejitev({ ...osnova, popravki: 3 }).zahtevajPopravek, false);
+  assert.equal(odlociOmejitev({ ...osnova, ugotovitve: 0, ciNeuspel: true, popravki: 1 }).zahtevajPopravek, false);
+  assert.equal(odlociOmejitev({ ...osnova, popravki: 1, zeOznacen: true }).zahtevajPopravek, false);
+});

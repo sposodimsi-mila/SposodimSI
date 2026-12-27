@@ -17,17 +17,40 @@ const NAJVEC_POPRAVKOV = 3;
  *                                     (pullfrog-approval = failure ali komentarji v pregledu Copilot)
  * @param {boolean} vhod.zahtevaneSpremembe  ali kdo zahteva spremembe (CHANGES_REQUESTED)
  * @param {boolean} vhod.zeOznacen     ali PR že ima needs-human
+ * @returns {{predaj:boolean, zahtevajPopravek:boolean, razlog:string}}
+ *   predaj = dodaj needs-human; zahtevajPopravek = pozovi Pullfroga, naj popravi ugotovitve pregleda
+ *   (Pullfrog sam popravlja le padle CI in človeške preglede, ne ugotovitev lastnega pregledovalca).
  */
 function odlociOmejitev({ popravki, ciNeuspel, ugotovitve, zahtevaneSpremembe, zeOznacen }) {
-  if (zeOznacen) return { predaj: false, razlog: 'PR že ima oznako needs-human' };
+  if (zeOznacen) return { predaj: false, zahtevajPopravek: false, razlog: 'PR že ima oznako needs-human' };
   const tezava = ciNeuspel || ugotovitve > 0 || zahtevaneSpremembe;
   if (popravki > NAJVEC_POPRAVKOV) {
-    return { predaj: true, razlog: `agent je potisnil ${popravki} popravkov (največ ${NAJVEC_POPRAVKOV})` };
+    return { predaj: true, zahtevajPopravek: false, razlog: `agent je potisnil ${popravki} popravkov (največ ${NAJVEC_POPRAVKOV})` };
   }
   if (popravki === NAJVEC_POPRAVKOV && tezava) {
-    return { predaj: true, razlog: `po ${NAJVEC_POPRAVKOV} poskusih popravka težava še vedno obstaja` };
+    return { predaj: true, zahtevajPopravek: false, razlog: `po ${NAJVEC_POPRAVKOV} poskusih popravka težava še vedno obstaja` };
   }
-  return { predaj: false, razlog: tezava ? `poskus ${popravki + 1}/${NAJVEC_POPRAVKOV} je še na voljo` : 'ni težav' };
+  return {
+    predaj: false,
+    zahtevajPopravek: ugotovitve > 0,
+    razlog: tezava ? `poskus ${popravki + 1}/${NAJVEC_POPRAVKOV} je še na voljo` : 'ni težav',
+  };
+}
+
+// Pozove Pullfroga, naj popravi ugotovitve pregledovalca – največ enkrat za vsak commit.
+// Komentar mora napisati sodelavec repozitorija (ZANKA_TOKEN), sicer ga Pullfrog prezre.
+async function zahtevajPopravek({ github, context, stevilka, sha, poskus }) {
+  const { owner, repo } = context.repo;
+  const oznaka = `<!-- zanka-popravek:${sha} -->`;
+  const komentarji = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: stevilka, per_page: 100 });
+  if (komentarji.some((k) => k.body?.includes(oznaka))) return false;
+  await github.rest.issues.createComment({
+    owner, repo, issue_number: stevilka,
+    body: `${oznaka}\n@pullfrog Pregledovalec je na zadnjem commitu našel težave (preverjanje \`pullfrog-approval\` ni uspelo). `
+      + `Popravi ugotovitve iz zadnjega pregleda v enem commitu \`fix(review): …\` – to je poskus ${poskus}/${NAJVEC_POPRAVKOV}. `
+      + 'Ugotovitve, ki niso resnične, zavrni z utemeljitvijo v odgovoru na komentar.',
+  });
+  return true;
 }
 
 // Iz dogodka ugotovi številko PR-ja (pull_request, pull_request_review, check_run ali workflow_run).
@@ -62,7 +85,8 @@ async function preveriOmejitev({ github, context, core }) {
   const pregledi = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number: stevilka, per_page: 100 });
   const naGlavi = pregledi.filter((r) => r.commit_id === pr.head.sha);
   const zadnjiCopilot = naGlavi.filter((r) => /copilot/i.test(r.user?.login ?? '')).at(-1);
-  let ugotovitve = (await preberiPreverjanjePregleda({ github, context, sha: pr.head.sha })) === 'failure' ? 1 : 0;
+  const pregledNeuspel = (await preberiPreverjanjePregleda({ github, context, sha: pr.head.sha })) === 'failure';
+  let ugotovitve = pregledNeuspel ? 1 : 0;
   if (zadnjiCopilot) {
     const { data: komentarji } = await github.rest.pulls.listCommentsForReview({ owner, repo, pull_number: stevilka, review_id: zadnjiCopilot.id, per_page: 100 });
     ugotovitve += komentarji.length;
@@ -83,6 +107,10 @@ async function preveriOmejitev({ github, context, core }) {
       owner, repo, issue_number: stevilka,
       body: `🛑 **Omejitev popravkov dosežena** – ${odlocitev.razlog}.\n\nDodal sem oznako \`${OZNAKA_CLOVEK}\`: agent na tem PR-ju ne dela več, nadaljevati mora človek (popravi sam ali da agentu natančnejša navodila in odstrani oznako). Združitev je zdaj mogoča le s človeško potrditvijo zadnje različice.`,
     });
+  }
+  if (odlocitev.zahtevajPopravek && pregledNeuspel) {
+    const poslano = await zahtevajPopravek({ github, context, stevilka, sha: pr.head.sha, poskus: popravki + 1 });
+    if (poslano) console.log(`#${stevilka}: Pullfrog pozvan k popravku ${popravki + 1}/${NAJVEC_POPRAVKOV}`);
   }
   // Oznake, ki jih doda GITHUB_TOKEN, ne sprožijo novih workflowov, zato pravila preverimo kar tu.
   await preveriInZapisi({ github, context, core, stevilka });
