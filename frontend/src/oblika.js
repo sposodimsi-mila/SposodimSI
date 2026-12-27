@@ -34,3 +34,8 @@ export const STATUSI_OPREME = {
 }
 
 export const NASTAVLJIVI_STATUSI = ['na_voljo', 'v_popravilu', 'izgubljena']
+
+// Termin filtra mora imeti oba časa ali nobenega; vrne sporočilo o napaki ali ''
+export function napakaTermina(od, doCas) {
+  return Boolean(od) === Boolean(doCas) ? '' : 'Izpolni oba časa termina (Od in Do).'
+}

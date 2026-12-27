@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  lahkoPreklice, lepDatum, NASTAVLJIVI_STATUSI, OCENE, PREKLICLJIVA_STANJA, STANJA, STATUSI_OPREME,
+  lahkoPreklice, lepDatum, napakaTermina, NASTAVLJIVI_STATUSI, OCENE, PREKLICLJIVA_STANJA, STANJA, STATUSI_OPREME,
 } from '../src/oblika.js'
 
 describe('oblika', () => {
@@ -41,5 +41,16 @@ describe('oblika', () => {
     expect(NASTAVLJIVI_STATUSI).toEqual(['na_voljo', 'v_popravilu', 'izgubljena'])
     expect(NASTAVLJIVI_STATUSI).not.toContain('arhivirana')
     for (const status of NASTAVLJIVI_STATUSI) expect(STATUSI_OPREME[status]).toBeTruthy()
+  })
+
+  test('napakaTermina opozori, če je izpolnjen samo en čas termina', () => {
+    const sporocilo = 'Izpolni oba časa termina (Od in Do).'
+    expect(napakaTermina('2026-11-08T10:00', '')).toBe(sporocilo)
+    expect(napakaTermina('', '2026-11-08T12:00')).toBe(sporocilo)
+  })
+
+  test('napakaTermina dovoli oba časa ali nobenega', () => {
+    expect(napakaTermina('2026-11-08T10:00', '2026-11-08T12:00')).toBe('')
+    expect(napakaTermina('', '')).toBe('')
   })
 })
