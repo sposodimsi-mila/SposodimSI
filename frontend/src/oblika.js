@@ -4,6 +4,14 @@ export function lepDatum(datum) {
   return new Date(datum).toLocaleString('sl-SI', { dateStyle: 'short', timeStyle: 'short' })
 }
 
+// Slovenska oblika: 1 dan, 2 dneva, 3 dni … (ponovi se na vsakih 100: 101 dan, 102 dneva)
+export function dniZamude(n) {
+  const ostanek = n % 100
+  if (ostanek === 1) return `${n} dan`
+  if (ostanek === 2) return `${n} dneva`
+  return `${n} dni`
+}
+
 export const STANJA = {
   zahtevana: 'Zahtevana',
   odobrena: 'Odobrena',
