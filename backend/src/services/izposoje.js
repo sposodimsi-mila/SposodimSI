@@ -100,6 +100,26 @@ export async function mojeIzposoje(clanId) {
   return rezultat.rows;
 }
 
+// US-10: vse izposoje enega kosa opreme z zapisoma stanja, najnovejši termin najprej.
+// Ali oprema obstaja in kdo sme videti zgodovino, preveri pot.
+export async function zgodovinaOpreme(opremaId) {
+  const rezultat = await pool.query(
+    `SELECT i.id, i.termin_od, i.termin_do, i.status,
+            u.ime || ' ' || u.priimek AS clan,
+            zi.ocena AS ocena_izdaja, zi.opomba AS opomba_izdaja,
+            zv.ocena AS ocena_vrnitev, zv.opomba AS opomba_vrnitev,
+            ${POSKODBA_SQL}
+     FROM izposoja i
+     JOIN uporabnik u ON u.id = i.clan_id
+     LEFT JOIN zapis_stanja zi ON zi.izposoja_id = i.id AND zi.tip = 'izdaja'
+     LEFT JOIN zapis_stanja zv ON zv.izposoja_id = i.id AND zv.tip = 'vrnitev'
+     WHERE i.oprema_id = $1
+     ORDER BY i.termin_od DESC, i.id DESC`,
+    [opremaId]
+  );
+  return rezultat.rows;
+}
+
 // Prebere izposojo in jo zaklene do konca transakcije (FOR UPDATE).
 // Vrže 404, če ne obstaja, in 409, če ni v pričakovanem stanju.
 async function zakleniIzposojo(odjemalec, id, pricakovanoStanje) {

@@ -158,6 +158,7 @@
 - **Funkcionalnost:** F10 – Zgodovina naprave
 - **Vloga:** Skrbnik opreme (enako velja za administratorja)
 - **MVP:** ne
+- **Stanje:** implementirano po MVP – specifikacija, plan in naloge v `docs/specs/003-zgodovina-naprave/`, končna točka `GET /api/oprema/:id/zgodovina`
 
 **Kot** skrbnik opreme **želim** pregledati vse izposoje in poškodbe posameznega kosa opreme, **da** ugotovim vzorce poškodb in odgovornost.
 

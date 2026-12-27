@@ -25,6 +25,25 @@ export async function ustvariOpremo(status = 'na_voljo') {
   return oprema.rows[0].id;
 }
 
+// Prijavi testnega uporabnika prek HTTP in vrne piškotek seje. Prva prijava v prazni bazi ustvari
+// tabelo "session", datoteke s testi pa tečejo vzporedno, zato prijave potekajo ena za drugo.
+export async function prijava(naslov, email) {
+  const odjemalec = await pool.connect();
+  try {
+    await odjemalec.query("SELECT pg_advisory_lock(hashtext('testna-prijava'))");
+    const odgovor = await fetch(`${naslov}/auth/prijava`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, geslo: 'geslo123' }),
+    });
+    await odgovor.json(); // počakaj na cel odgovor, da je seja shranjena
+    return odgovor.headers.get('set-cookie').split(';')[0];
+  } finally {
+    await odjemalec.query("SELECT pg_advisory_unlock(hashtext('testna-prijava'))");
+    odjemalec.release();
+  }
+}
+
 // Pobriše vse, kar so ustvarili testi v tej datoteki, in zapre bazen povezav
 export async function pocisti() {
   const odjemalec = await pool.connect();
