@@ -3,6 +3,7 @@ import { query, param, body, matchedData } from 'express-validator';
 import {
   katalog, seznamKategorij, podrobnosti, spremeniStatus, NASTAVLJIVI_STATUSI,
 } from '../services/oprema.js';
+import { zgodovinaOpreme } from '../services/izposoje.js';
 import { preveriVnos } from '../middleware/validacija.js';
 import { zahtevajPrijavo, zahtevajVlogo } from '../middleware/avtentikacija.js';
 
@@ -53,6 +54,23 @@ router.get(
   preveriVnos,
   async (req, res) => {
     res.json(await podrobnosti(matchedData(req).id));
+  }
+);
+
+// GET /api/oprema/:id/zgodovina – US-10, samo skrbnik in admin.
+// Vrstni red 404 → 403: najprej obstoj opreme (ki ga vidi vsak prijavljen), nato vloga.
+router.get(
+  '/:id/zgodovina',
+  zahtevajPrijavo,
+  param('id').isInt({ min: 1 }).toInt().withMessage('Neveljaven id'),
+  preveriVnos,
+  async (req, res, next) => {
+    await podrobnosti(matchedData(req).id);
+    next();
+  },
+  zahtevajVlogo('skrbnik', 'admin'),
+  async (req, res) => {
+    res.json(await zgodovinaOpreme(matchedData(req).id));
   }
 );
 

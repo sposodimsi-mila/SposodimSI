@@ -3,7 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api.js'
 import { uporabnik } from '../uporabnik.js'
-import { STATUSI_OPREME, NASTAVLJIVI_STATUSI } from '../oblika.js'
+import { lepDatum, STANJA, OCENE, STATUSI_OPREME, NASTAVLJIVI_STATUSI } from '../oblika.js'
 
 const route = useRoute()
 
@@ -25,14 +25,30 @@ const novStatus = ref('')
 const sporociloStatusa = ref('')
 const napakaStatusa = ref('')
 
+// US-10: zgodovina izposoj te opreme, vidi jo samo osebje
+const zgodovina = ref(null)
+const napakaZgodovine = ref('')
+
 onMounted(async () => {
   try {
     oprema.value = await api('/oprema/' + route.params.id)
     novStatus.value = oprema.value.status
   } catch (e) {
     napakaNalaganja.value = e.message
+    return
   }
+  await naloziZgodovino()
 })
+
+async function naloziZgodovino() {
+  if (!jeOsebje.value) return
+  napakaZgodovine.value = ''
+  try {
+    zgodovina.value = await api(`/oprema/${oprema.value.id}/zgodovina`)
+  } catch (e) {
+    napakaZgodovine.value = e.message
+  }
+}
 
 async function shraniStatus() {
   sporociloStatusa.value = ''
@@ -80,6 +96,7 @@ async function oddaj() {
     od.value = ''
     doCas.value = ''
     namen.value = ''
+    await naloziZgodovino()
   } catch (e) {
     napaka.value = e.message
   }
@@ -145,5 +162,50 @@ async function oddaj() {
         Zahtevek je oddan in čaka na odobritev skrbnika.
       </div>
     </div>
+
+    <section v-if="jeOsebje" class="col-12" aria-labelledby="zgodovina">
+      <h2 id="zgodovina" class="h4">Zgodovina</h2>
+
+      <div v-if="napakaZgodovine" class="alert theme-danger">{{ napakaZgodovine }}</div>
+      <p v-else-if="zgodovina?.length === 0">Ta oprema še nima izposoj.</p>
+
+      <div v-else-if="zgodovina" class="table-responsive">
+        <table class="table align-top">
+          <thead>
+            <tr>
+              <th>Član</th>
+              <th>Termin</th>
+              <th>Stanje</th>
+              <th>Ob izdaji</th>
+              <th>Ob vrnitvi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="i in zgodovina" :key="i.id">
+              <td>{{ i.clan }}</td>
+              <td>{{ lepDatum(i.termin_od) }} – {{ lepDatum(i.termin_do) }}</td>
+              <td>
+                {{ STANJA[i.status] }}
+                <span v-if="i.poskodba" class="badge theme-danger ms-1">Poškodba</span>
+              </td>
+              <td>
+                <template v-if="i.ocena_izdaja">
+                  {{ OCENE[i.ocena_izdaja] }}
+                  <div class="small">Opomba: {{ i.opomba_izdaja || '–' }}</div>
+                </template>
+                <template v-else>–</template>
+              </td>
+              <td>
+                <template v-if="i.ocena_vrnitev">
+                  {{ OCENE[i.ocena_vrnitev] }}
+                  <div class="small">Opomba: {{ i.opomba_vrnitev || '–' }}</div>
+                </template>
+                <template v-else>–</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>

@@ -47,4 +47,7 @@ sees the row with both ratings and "Poškodba"; the member does not see the sect
 ## Risks
 
 - The response contains names of members, so the role check must be on the server.
+- Test files run in parallel and the first HTTP login creates the `session` table. With a second
+  HTTP test file this became a race on a fresh database, so both files log in through `prijava`
+  in `test/pomocnik.js`, which serialises logins with an advisory lock.
 - Seed data is shared between E2E tests: the test returns the equipment, so it does not stay busy.

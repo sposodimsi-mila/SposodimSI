@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import app from '../src/app.js';
 import { katalog, spremeniStatus } from '../src/services/oprema.js';
 import { oddajZahtevek, odobri, izdaj, vrni } from '../src/services/izposoje.js';
-import { ustvariOpremo, pocisti, cez } from './pomocnik.js';
+import { ustvariOpremo, pocisti, cez, prijava } from './pomocnik.js';
 
 after(pocisti);
 
@@ -81,15 +81,6 @@ test('HTTP: član dobi 403, skrbnik spremeni status, neveljavna vrednost vrne 40
   const streznik = app.listen(0);
   const naslov = `http://127.0.0.1:${streznik.address().port}/api`;
 
-  async function prijava(email) {
-    const odgovor = await fetch(`${naslov}/auth/prijava`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, geslo: 'geslo123' }),
-    });
-    await odgovor.json(); // počakaj na cel odgovor, da je seja shranjena
-    return odgovor.headers.get('set-cookie').split(';')[0];
-  }
   function nastavi(piskotek, status) {
     return fetch(`${naslov}/oprema/${id}/status`, {
       method: 'POST',
@@ -102,10 +93,10 @@ test('HTTP: član dobi 403, skrbnik spremeni status, neveljavna vrednost vrne 40
     const brezPrijave = await fetch(`${naslov}/oprema/${id}/status`, { method: 'POST' });
     assert.strictEqual(brezPrijave.status, 401);
 
-    const clan = await nastavi(await prijava('clan@sposodimsi.si'), 'v_popravilu');
+    const clan = await nastavi(await prijava(naslov, 'clan@sposodimsi.si'), 'v_popravilu');
     assert.strictEqual(clan.status, 403);
 
-    const skrbnik = await prijava('skrbnik@sposodimsi.si');
+    const skrbnik = await prijava(naslov, 'skrbnik@sposodimsi.si');
     const uspeh = await nastavi(skrbnik, 'v_popravilu');
     assert.strictEqual(uspeh.status, 200);
     assert.strictEqual((await uspeh.json()).status, 'v_popravilu');
