@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { api } from '../api.js'
+import { napakaTermina } from '../oblika.js'
 
 const kategorije = ref([])
 
@@ -25,6 +26,8 @@ const prekratkoIskanje = computed(() => iskanje.value.trim().length > 0 && iskan
 async function isci(novaStran = 1) {
   napaka.value = ''
   if (prekratkoIskanje.value) return
+  napaka.value = napakaTermina(od.value, doCas.value)
+  if (napaka.value) return
 
   // Sestavimo ?iskanje=...&kategorija=... samo iz izpolnjenih polj
   const parametri = new URLSearchParams()
