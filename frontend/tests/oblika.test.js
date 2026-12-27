@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
-  lahkoPreklice, lepDatum, NASTAVLJIVI_STATUSI, OCENE, PREKLICLJIVA_STANJA, STANJA, STATUSI_OPREME,
+  dniZamude, lahkoPreklice, lepDatum, NASTAVLJIVI_STATUSI, OCENE, PREKLICLJIVA_STANJA, STANJA, STATUSI_OPREME,
 } from '../src/oblika.js'
 
 describe('oblika', () => {
@@ -8,6 +8,19 @@ describe('oblika', () => {
     const besedilo = lepDatum('2026-11-08T10:30:00')
     expect(besedilo).toContain('8. 11.')
     expect(besedilo).toContain('10:30')
+  })
+
+  test.each([
+    [1, '1 dan'],
+    [2, '2 dneva'],
+    [3, '3 dni'],
+    [5, '5 dni'],
+    [11, '11 dni'],
+    [21, '21 dni'],
+    [101, '101 dan'],
+    [102, '102 dneva'],
+  ])('dniZamude(%i) vrne "%s"', (n, pricakovano) => {
+    expect(dniZamude(n)).toBe(pricakovano)
   })
 
   test('STANJA vsebuje berljivo oznako za vsako stanje izposoje', () => {

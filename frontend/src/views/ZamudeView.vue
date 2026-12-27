@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { api } from '../api.js'
-import { lepDatum } from '../oblika.js'
+import { dniZamude, lepDatum } from '../oblika.js'
 
 const zamude = ref([])
 const napaka = ref('')
@@ -35,7 +35,7 @@ onMounted(async () => {
         <td>{{ z.oprema }} ({{ z.inventarna_st }})</td>
         <td>{{ z.clan }}<br><a :href="'mailto:' + z.email">{{ z.email }}</a></td>
         <td>{{ lepDatum(z.termin_do) }}</td>
-        <td>{{ z.dni_zamude }}</td>
+        <td>{{ dniZamude(z.dni_zamude) }}</td>
       </tr>
     </tbody>
   </table>
